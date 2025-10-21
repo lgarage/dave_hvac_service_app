@@ -44,33 +44,20 @@ app.post('/api/parse', async (req, res) => {
 
 async function transcribeAudio(base64Audio) {
   try {
-    const wisprApiKey = process.env.WISPR_API_KEY;
-
-    if (!wisprApiKey) {
-      throw new Error('Wispr API key not configured');
+    if (!process.env.OPENAI_API_KEY) {
+      throw new Error('OpenAI API key not configured');
     }
 
     const audioBuffer = Buffer.from(base64Audio.split(',')[1] || base64Audio, 'base64');
 
-    const response = await fetch('https://api.wisprflow.ai/v1/client_api', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${wisprApiKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        audio: base64Audio,
-        format: 'wav'
-      })
+    const file = new File([audioBuffer], 'audio.wav', { type: 'audio/wav' });
+
+    const transcription = await openai.audio.transcriptions.create({
+      file: file,
+      model: 'whisper-1'
     });
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Wispr API error: ${response.status} - ${errorText}`);
-    }
-
-    const result = await response.json();
-    return result.transcription || result.text || '';
+    return transcription.text || '';
 
   } catch (error) {
     console.error('Transcription error:', error);
@@ -146,5 +133,4 @@ Return ONLY valid JSON array, no additional text.`;
 app.listen(PORT, () => {
   console.log(`Dave Mode server running on http://localhost:${PORT}`);
   console.log(`Configured with OpenAI: ${!!process.env.OPENAI_API_KEY}`);
-  console.log(`Configured with Wispr: ${!!process.env.WISPR_API_KEY}`);
 });
